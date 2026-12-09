@@ -106,7 +106,7 @@ function getScenarioGuidance(scenario, intendedUse, vehicleType, inchChange) {
           'Already have 4.10+ gears (not 3.73)'
         ],
         recommendation: dailyDriver
-          ? 'Optional. Most skip it, but dailydrivers benefit most if you do regear.'
+          ? 'Optional. Most skip it, but daily drivers benefit most if you do regear.'
           : 'Optional. Most people run 33s on stock gears for years with no issues.',
         transmissionNote: 'Automatics feel the impact more. Manuals handle stock gears better.',
         forumSources: 'Tacoma World, 4Runner Forums: "You can get away without regearing for 33s"'

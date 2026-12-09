@@ -37,6 +37,7 @@ jobs:
   lint:
     name: Lint Check
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     steps:
       - name: Checkout code
@@ -51,5 +52,8 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # JSX files are checked by the Vite build in the test job (node --check cannot parse JSX)
       - name: Check for syntax errors
-        run: node --check src/**/*.js src/**/*.jsx || true
+        run: |
+          find src scripts tests -name '*.js' -print0 | xargs -0 -n1 node --check
+          node --check scripts/generate-authority-pages.cjs
