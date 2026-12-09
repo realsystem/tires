@@ -40,12 +40,21 @@ export function exportToJSON(results, formData) {
 }
 
 /**
+ * Quote a CSV cell when it contains a comma, quote or line break (RFC 4180).
+ * Vehicle labels such as "Tacoma SR5, TRD" would otherwise split into two columns.
+ */
+export function csvCell(value) {
+  const text = String(value ?? '');
+  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+/**
  * Export calculation results to CSV file
- * @param {Object} results - Complete calculation results
+ * @param {Object} results - Complete calculation results ({ comparison, formData, ... })
  */
 export function exportToCSV(results) {
-  const { comparison, drivetrainImpact } = results.comparison;
-  const { formData } = results;
+  const { comparison, formData } = results;
+  const drivetrainImpact = comparison.drivetrainImpact;
 
   const rows = [
     ['Offroad Tire & Gear Ratio Engineering Tool - Results Export'],
@@ -101,7 +110,7 @@ export function exportToCSV(results) {
     );
   }
 
-  const csvContent = rows.map(row => row.join(',')).join('\n');
+  const csvContent = rows.map(row => row.map(csvCell).join(',')).join('\n');
   const dataBlob = new Blob([csvContent], { type: 'text/csv' });
 
   const url = URL.createObjectURL(dataBlob);
@@ -229,6 +238,42 @@ export function exportToText(results) {
   URL.revokeObjectURL(url);
 }
 
+const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+
+/**
+ * Check that imported data has everything the results screen reads without guards.
+ * Without this, a file that merely has the right top-level keys passes validation
+ * and then crashes the whole app (blank page) when it is rendered.
+ * @param {*} data - Parsed JSON from an import file
+ * @returns {string|null} A problem description, or null when the data is usable
+ */
+export function validateImportData(data) {
+  if (!isObject(data) || !data.version || !isObject(data.formData) || !isObject(data.results)) {
+    return 'Invalid import file format';
+  }
+
+  const { comparison, advisory } = data.results;
+  if (!isObject(comparison)) {
+    return 'Import file has no comparison results';
+  }
+
+  for (const key of ['current', 'new', 'differences', 'speedometerError', 'clearance']) {
+    if (!isObject(comparison[key])) {
+      return `Import file is missing results.comparison.${key}`;
+    }
+  }
+
+  if (typeof comparison.current.formatted !== 'string' || typeof comparison.new.formatted !== 'string') {
+    return 'Import file is missing the tire sizes';
+  }
+
+  if (!isObject(advisory)) {
+    return 'Import file is missing the advisory results';
+  }
+
+  return null;
+}
+
 /**
  * Import calculation results from JSON file
  * @param {File} file - JSON file to import
@@ -243,8 +288,9 @@ export function importFromJSON(file) {
         const data = JSON.parse(e.target.result);
 
         // Validate import data
-        if (!data.version || !data.formData || !data.results) {
-          reject(new Error('Invalid import file format'));
+        const problem = validateImportData(data);
+        if (problem) {
+          reject(new Error(problem));
           return;
         }
 

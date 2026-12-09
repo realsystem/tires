@@ -86,16 +86,52 @@ export function parseTireSize(sizeString) {
   // Try flotation format first: 35x12.50R17 or 35x12.50-15
   const flotationMatch = normalized.match(/^(\d+(?:\.\d+)?)\s*X\s*(\d+(?:\.\d+)?)(?:R|-)(\d+(?:\.\d+)?)/);
   if (flotationMatch) {
-    return parseFlotationSize(flotationMatch);
+    return assertPlausibleSize(parseFlotationSize(flotationMatch), sizeString);
   }
 
   // Try P-metric or LT-metric: 265/70R17, P265/70R17, LT285/75R16
   const metricMatch = normalized.match(/^(?:P|LT)?(\d+)\/(\d+)R(\d+(?:\.\d+)?)/);
   if (metricMatch) {
-    return parseMetricSize(metricMatch, normalized.startsWith('LT'));
+    return assertPlausibleSize(parseMetricSize(metricMatch, normalized.startsWith('LT')), sizeString);
   }
 
   throw new Error(`Unable to parse tire size: ${sizeString}. Supported formats: 265/70R17, LT285/75R16, 35x12.50R17`);
+}
+
+/**
+ * Reject sizes that parse but cannot be real tires (0/0R0, 15x10.50R17, 999/99R99).
+ * Without this they flow into the calculator as zero or negative dimensions and
+ * produce Infinity/NaN results instead of a clear error.
+ */
+function assertPlausibleSize(tire, sizeString) {
+  const problems = [];
+
+  if (!(tire.wheelDiameter >= 10 && tire.wheelDiameter <= 30)) {
+    problems.push('wheel diameter must be 10-30 inches');
+  }
+  if (tire.format === 'Flotation') {
+    if (!(tire.widthInches >= 5 && tire.widthInches <= 25)) {
+      problems.push('section width must be 5-25 inches');
+    }
+    if (!(tire.diameter - tire.wheelDiameter >= 2)) {
+      problems.push('overall diameter must be at least 2 inches larger than the wheel');
+    }
+  } else {
+    if (!(tire.width >= 100 && tire.width <= 500)) {
+      problems.push('section width must be 100-500 mm');
+    }
+    if (!(tire.aspectRatio >= 20 && tire.aspectRatio <= 100)) {
+      problems.push('aspect ratio must be 20-100');
+    }
+  }
+  if (!(tire.diameter >= 15 && tire.diameter <= 60)) {
+    problems.push('overall diameter must be 15-60 inches');
+  }
+
+  if (problems.length > 0) {
+    throw new Error(`Tire size ${sizeString} is not realistic: ${problems.join('; ')}.`);
+  }
+  return tire;
 }
 
 /**

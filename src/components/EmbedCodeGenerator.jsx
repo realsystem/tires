@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import Toast from './Toast';
 import { copyToClipboard } from '../utils/forumExport';
+import { buildEmbedCode } from '../utils/embedCode';
 import './EmbedCodeGenerator.css';
 
 /**
@@ -32,13 +33,7 @@ const EmbedCodeGenerator = ({ currentTire, newTire, gearRatio }) => {
     return `${baseUrl}?${params.toString()}`;
   };
 
-  const generateEmbedCode = () => {
-    const url = generateEmbedUrl();
-    const widthAttr = width.includes('%') ? width : `${width}px`;
-    const heightAttr = `${height}px`;
-
-    return `<iframe src="${url}" width="${widthAttr}" height="${heightAttr}" frameborder="0" style="border: 1px solid #333; border-radius: 8px;" title="Tire Engineering Tool"></iframe>`;
-  };
+  const generateEmbedCode = () => buildEmbedCode(generateEmbedUrl(), width, height);
 
   const handleCopyEmbedCode = async () => {
     const embedCode = generateEmbedCode();

@@ -18,6 +18,9 @@ COPY . .
 ARG SUPPORT_URL=""
 ENV SUPPORT_URL=$SUPPORT_URL
 
+# nginx serves the app from the site root, not the /tires/ path used on GitHub Pages
+ENV VITE_BASE=/
+
 # Build the application
 RUN npm run build
 
